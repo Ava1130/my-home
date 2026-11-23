@@ -189,7 +189,7 @@ summary { cursor: pointer; font-weight: 600; border-radius: 6px; }
 </style></head><body>
 <p id="startupStatus" role="alert"></p>
 <header class="app-header" inert>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">⌂</span><strong>MY HOME</strong><span class="editor-version">V5.5</span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">⌂</span><strong>MY HOME</strong><span class="editor-version">V5.6</span></div>
   <div id="workspaceContext" class="workspace-context">全屋户型</div>
   <div class="history-actions"><button id="undo" title="Ctrl / ⌘ + Z">撤销</button><button id="redo" title="Ctrl / ⌘ + Shift + Z">重做</button></div>
   <div class="save-actions"><span id="saveStatus" class="dim" role="status"></span><button id="save">保存</button></div>
@@ -494,6 +494,22 @@ function loadLayouts() {
 }
 
 let data = loadLayouts();
+function readLayoutStamp(){
+  return [localStorage.getItem(storageKey),localStorage.getItem('myhome-v32')];
+}
+function layoutStamp(){
+  try { return JSON.stringify(readLayoutStamp()); } catch { return undefined; }
+}
+let savedLayoutStamp=layoutStamp();
+const layoutConflict='另一标签页已保存布局。本页修改未写入，请先核对后刷新。';
+const assetChannel=typeof BroadcastChannel==='function' ? new BroadcastChannel('myhome-assets-changed') : null;
+function withWriteLock(action){
+  return navigator.locks ? navigator.locks.request('myhome-store-write',action) : action();
+}
+window.addEventListener('storage',event=>{
+  if(event.key!==storageKey && event.key!=='myhome-v32' && event.key!==null) return;
+  if(layoutStamp()!==savedLayoutStamp) $('saveStatus').textContent='另一标签页已保存新布局，请刷新后继续编辑。';
+});
 const histories = new Map();
 let current = 'all', selected = null, mode = '2';
 let deferSceneRefresh=false;
@@ -533,7 +549,15 @@ const escape = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<'
 function save() {
   const indicator=$('saveStatus');
   try {
-    localStorage.setItem(storageKey,JSON.stringify(data));
+    const actual=JSON.stringify(readLayoutStamp());
+    if(actual!==savedLayoutStamp){
+      indicator.dataset.failed='';
+      indicator.textContent=layoutConflict;
+      return;
+    }
+    const serialized=JSON.stringify(data);
+    localStorage.setItem(storageKey,serialized);
+    savedLayoutStamp=JSON.stringify([serialized,JSON.parse(actual)[1]]);
     delete indicator.dataset.failed;
     indicator.textContent='已保存到本机';
   } catch {
@@ -1183,6 +1207,18 @@ function setMode(next) {
   sync();
 }
 
+let renderFrame=0,sceneBuild=0;
+function invalidate3d(){
+  if(renderFrame || mode!=='3' || !renderer) return;
+  renderFrame=requestAnimationFrame(()=>{
+    renderFrame=0;
+    if(mode!=='3' || !model) return;
+    controls.update();
+    updateWallVisibility();
+    renderer.render(scene,camera);
+  });
+}
+
 function bind3dFurnitureSelection(canvas,THREE) {
   const ray=new THREE.Raycaster();
   const ground=new THREE.Plane(new THREE.Vector3(0,1,0),0);
@@ -1214,7 +1250,7 @@ function bind3dFurnitureSelection(canvas,THREE) {
       blankPress={id:e.pointerId,x:e.clientX,y:e.clientY};
       return;
     }
-    e.preventDefault();
+    if(e.pointerType!=='touch') e.preventDefault();
     const refreshGeometry=document.activeElement?.matches('input,textarea,[contenteditable]');
     deferSceneRefresh=true;
     try { commitFocusedField(); }
@@ -1223,7 +1259,7 @@ function bind3dFurnitureSelection(canvas,THREE) {
     const item=furniture(room).find(f=>f.id===id), start=pointOnFloor();
     if (!item || !start) return;
     drag={id:e.pointerId,room,item,group,start,screenX:e.clientX,screenY:e.clientY,
-      x:item.x,y:item.y,before:snapshot(room),wasEnabled:controls.enabled,refreshGeometry};
+      x:item.x,y:item.y,origin:group.position.clone(),before:snapshot(room),wasEnabled:controls.enabled,refreshGeometry};
     controls.enabled=false;
     canvas.setPointerCapture(e.pointerId);
     canvas.style.cursor='grabbing';
@@ -1245,7 +1281,8 @@ function bind3dFurnitureSelection(canvas,THREE) {
     const {item,start,room,group}=drag;
     const {x,y}=snapPosition(item,room,item.x+(point.x-start.x)*100,item.y+(point.z-start.z)*100);
     drag.x=x; drag.y=y;
-    group.position.set((x-item.x)/100,0,(y-item.y)/100);
+    group.position.set(drag.origin.x+(x-item.x)/100,drag.origin.y,drag.origin.z+(y-item.y)/100);
+    invalidate3d();
     $('status').textContent=item.n+' · X '+x.toFixed(1)+' cm / Y '+y.toFixed(1)+' cm';
   });
   function finish(e) {
@@ -1260,19 +1297,21 @@ function bind3dFurnitureSelection(canvas,THREE) {
     if (drag?.id!==e.pointerId) return;
     const action=drag;
     drag=null;
+    if(canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     controls.enabled=action.wasEnabled;
     canvas.style.cursor='';
-    action.group.position.set(0,0,0);
+    if(e.type!=='pointerup') action.group.position.copy(action.origin);
     if (mode!=='3' || !model.children.includes(action.group)) return;
     if (e.type!=='pointerup') {
-      sync();
+      if(action.refreshGeometry) sync();
+      else invalidate3d();
       return;
     }
     if (action.moved) {
       action.item.x=action.x; action.item.y=action.y;
       commitEdit(action.room,action.before);
     }
-    selectRoom(action.room,action.item.id,action.moved || action.refreshGeometry);
+    selectRoom(action.room,action.item.id,action.refreshGeometry);
     $('status').textContent=action.moved ? '已移动 '+action.item.n+' · 可撤销' : '已选中 '+action.item.n;
   }
   canvas.addEventListener('pointerup',finish);
@@ -1309,16 +1348,12 @@ async function initialize3d() {
   controls.minDistance = 1;
   controls.maxDistance = 70;
   controls.maxPolarAngle = Math.PI * .49;
-  renderer.setAnimationLoop(() => {
-    if (mode === '3') {
-      controls.update();
-      updateWallVisibility();
-      renderer.render(scene,camera);
-    }
-  });
+  controls.addEventListener('change',invalidate3d);
+  renderer.domElement.addEventListener('webglcontextrestored',invalidate3d);
 }
 
 function updateFurnitureHighlight() {
+  invalidate3d();
   for (const group of model.children) {
     const item=group.userData.furniture;
     if (!item) continue;
@@ -1356,6 +1391,7 @@ function size3d() {
   renderer.setSize(w,h);
   camera.aspect = w/h;
   camera.updateProjectionMatrix();
+  invalidate3d();
   if (keepFit) frame3d();
 }
 
@@ -1366,7 +1402,7 @@ const previewGeometry = {
   windowSill:88, windowTop:210, frameWidth:4, deskHeight:76
 };
 let wallLayers = [];
-$('walls').onchange = updateWallVisibility;
+$('walls').onchange = invalidate3d;
 
 function updateWallVisibility() {
   if (!camera) return;
@@ -1519,6 +1555,7 @@ function buildMediaWall(asset, [ox,oy], box, group) {
 function updateKitchenLeaf() {
   const leaf = model?.getObjectByName('kitchen-sliding-leaf');
   if (leaf) leaf.position[leaf.userData.axis] = kitchenSlide*leaf.userData.travel;
+  invalidate3d();
 }
 
 function buildFloorSlider(wall, opening, strip) {
@@ -1952,10 +1989,11 @@ function buildBedroomCabinet(asset,origin,box,group) {
 }
 
 async function build3() {
+  const generation=++sceneBuild;
   try {
     loading3d ??= initialize3d();
     await loading3d;
-    if (mode !== '3') return;
+    if (mode !== '3' || generation!==sceneBuild) return;
     if (model) {
       scene.remove(model);
       const materials=new Set();
@@ -2613,11 +2651,16 @@ $('assetDialog').addEventListener('close',clearDraftModel);
 
 async function showAssets() {
   const assets=await assetStore('readonly',store=>store.getAll());
+  const nextModels=new Map(assets.filter(asset=>asset.glb).map(asset=>[asset.id,asset.glb]));
+  const changed=importedModels.size!==nextModels.size || [...nextModels].some(([id,next])=>{
+    const previous=importedModels.get(id);
+    return previous?.revision!==next.revision || JSON.stringify(previous?.calibration)!==JSON.stringify(next.calibration);
+  });
   importedModels.clear();
-  for(const asset of assets) if(asset.glb) importedModels.set(asset.id,asset.glb);
+  for(const [id,descriptor] of nextModels) importedModels.set(id,descriptor);
   const obsolete=[...modelCache].filter(([id,entry])=>importedModels.get(id)?.revision!==entry.revision);
   for(const [id] of obsolete) modelCache.delete(id);
-  if(mode==='3') await build3();
+  if(mode==='3' && changed) await build3();
   for(const [,entry] of obsolete) entry.promise.then(resource=>releaseImported(resource.root),()=>{});
   updateModelInspector();
   thumbnailUrls.splice(0).forEach(url=>URL.revokeObjectURL(url));
@@ -2755,10 +2798,17 @@ $('assetForm').onsubmit=async event=>{
     }
     if(file) asset.photo=await thumbnail(file);
     try {
-      await assetStore('readwrite',store=>store.put(asset));
-    } catch {
-      throw new Error('家具库保存失败。请检查浏览器存储空间或权限后重试。');
+      await withWriteLock(async()=>{
+        const existing=await assetStore('readonly',store=>store.get(asset.id));
+        if(editingAsset && (!existing || existing.editStamp!==editingAsset.editStamp))
+          throw new Error('这件资产已在另一标签页更改，请关闭编辑框并重新打开。');
+        asset.editStamp=crypto.randomUUID();
+        await assetStore('readwrite',store=>store.put(asset));
+      });
+    } catch(error) {
+      throw new Error(error instanceof Error && !(error instanceof DOMException) ? error.message : '家具库保存失败。请检查浏览器存储空间或权限后重试。');
     }
+    assetChannel?.postMessage('changed');
     $('assetDialog').close();
     $('assetNotice').textContent='已保存到本机家具库。';
     await showAssets().catch(()=>{
@@ -2834,6 +2884,7 @@ function syncAppearance(){
 function applyPreviewLighting(lighting){
   if(ambientPreview) ambientPreview.intensity=1.8*lighting.ambient;
   if(daylightPreview) daylightPreview.intensity=1.15*lighting.daylight;
+  invalidate3d();
   if(model) model.traverse(node=>{
     if(node.userData.contactShade) node.visible=lighting.contact;
   });
@@ -3224,14 +3275,14 @@ async function runBackupAction(action){
 }
 
 $('exportHome').onclick=()=>runBackupAction(async()=>{
-  downloadBackup(await encodeBackup(await readHomeSnapshot()),'MY-HOME');
+  downloadBackup(await encodeBackup(await withWriteLock(readHomeSnapshot)),'MY-HOME');
   try { localStorage.setItem(backupTimeKey,new Date().toISOString()); } catch {}
   updateBackupTime();
   $('backupStatus').textContent='备份文件已生成，请确认浏览器已保存下载。';
 });
 
 $('downloadCheckpoint').onclick=()=>runBackupAction(async()=>{
-  const checkpoint=await getCheckpoint();
+  const checkpoint=await withWriteLock(getCheckpoint);
   if(!checkpoint) throw new Error('本机没有恢复前副本。');
   downloadBackup(await encodeBackup(checkpoint.previous),'MY-HOME-before-restore');
   $('backupStatus').textContent='已生成上次恢复前的副本下载。';
@@ -3265,28 +3316,34 @@ $('confirmRestore').onclick=async()=>{
   confirm.disabled=cancel.disabled=true;
   $('restoreStatus').textContent='正在保存恢复前副本…';
   try {
-    const previous=await readHomeSnapshot();
-    const checkpoint={previous,pending:true,target:JSON.stringify(pendingImport.layouts)};
-    // Assets and the recovery journal commit together before localStorage changes.
-    await writeRestoreAssets(pendingImport.assets,checkpoint);
-    try {
-      localStorage.setItem(storageKey,checkpoint.target);
-    } catch {
+    await withWriteLock(async()=>{
+      const baseline=JSON.stringify(readLayoutStamp());
+      const previous=await readHomeSnapshot();
+      const checkpoint={previous,pending:true,target:JSON.stringify(pendingImport.layouts)};
+      // Assets and the recovery journal commit together before localStorage changes.
+      await writeRestoreAssets(pendingImport.assets,checkpoint);
       try {
-        await writeRestoreAssets(previous.assets,{...checkpoint,pending:false,target:null});
-        $('downloadCheckpoint').hidden=false;
-      } catch {
-        $('restoreStatus').textContent='恢复中断，安全副本仍在本机。正在重新打开以完成回滚…';
-        location.reload();
-        return;
+        if(JSON.stringify(readLayoutStamp())!==baseline)
+          throw new Error('恢复期间另一标签页保存了布局，已取消覆盖。');
+        localStorage.setItem(storageKey,checkpoint.target);
+      } catch(error) {
+        try {
+          await writeRestoreAssets(previous.assets,{...checkpoint,pending:false,target:null});
+          $('downloadCheckpoint').hidden=false;
+        } catch {
+          $('restoreStatus').textContent='恢复中断，安全副本仍在本机。正在重新打开以完成回滚…';
+          location.reload();
+          return;
+        }
+        throw new Error(error instanceof DOMException ? '布局写入失败，原布局和资产已保留。' : error.message+' 原资产已保留。');
       }
-      throw new Error('布局写入失败，原布局和资产已保留。');
-    }
-    // If cleanup fails, startup reconciles the durable journal again.
-    await settleRestore(checkpoint).catch(()=>{});
-    $('restoreStatus').textContent='恢复完成，正在重新打开…';
-    try { sessionStorage.setItem('myhome-restored','1'); } catch {}
-    location.reload();
+      // If cleanup fails, startup reconciles the durable journal again.
+      await settleRestore(checkpoint).catch(()=>{});
+      assetChannel?.postMessage('changed');
+      $('restoreStatus').textContent='恢复完成，正在重新打开…';
+      try { sessionStorage.setItem('myhome-restored','1'); } catch {}
+      location.reload();
+    });
     return;
   } catch(error){
     $('restoreStatus').textContent=error?.message || '恢复写入失败。原数据保留。';
@@ -3312,12 +3369,16 @@ async function loadAssets() {
       request.onerror=()=>reject(request.error);
       request.onblocked=()=>reject(new Error('请关闭其他 MY HOME 标签页，然后刷新。'));
     });
-    checkpoint=await getCheckpoint();
-    if(checkpoint?.pending){
-      await settleRestore(checkpoint);
+    await withWriteLock(async()=>{
+      checkpoint=await getCheckpoint();
+      if(checkpoint?.pending) await settleRestore(checkpoint);
       data=loadLayouts();
-    }
-    await showAssets();
+      savedLayoutStamp=layoutStamp();
+      await showAssets();
+    });
+    if(assetChannel) assetChannel.onmessage=()=>withWriteLock(()=>showAssets()).catch(()=>{
+      $('assetNotice').textContent='家具库更新未读取，请刷新后重试。';
+    });
     for(const id of ['newAsset','exportHome','importHome','downloadCheckpoint']) $(id).disabled=false;
     $('downloadCheckpoint').hidden=!checkpoint;
     const copyNotice='本机保留了上次恢复前的安全副本。';
