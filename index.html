@@ -178,10 +178,18 @@ summary { cursor: pointer; font-weight: 600; border-radius: 6px; }
 .glb-controls{margin:8px 0}
 .glb-controls .row{margin-bottom:4px}
 #modelLoadStatus:empty{display:none}
+#appearancePanel { margin:0; }
+#appearancePanel > summary { cursor:pointer; font-size:13px; padding:5px 0; }
+#appearancePanel .appearance-controls { display:grid; gap:6px; margin-top:6px; }
+#appearancePanel label { font-size:12px; }
+#appearancePanel input[type=range] { width:100%; min-height:22px; padding:0; accent-color:#565b60; }
+#appearancePanel select,#appearancePanel input[type=number] { min-height:30px; padding:4px; }
+#appearancePanel input[type=color] { width:100%; }
+.tools-menu { max-height:min(63dvh,580px); overflow:auto; width:min(245px,75vw); box-sizing:border-box; }
 </style></head><body>
 <p id="startupStatus" role="alert"></p>
 <header class="app-header" inert>
-  <div class="brand"><span class="brand-mark" aria-hidden="true">⌂</span><strong>MY HOME</strong><span class="editor-version">V5.4</span></div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">⌂</span><strong>MY HOME</strong><span class="editor-version">V5.5</span></div>
   <div id="workspaceContext" class="workspace-context">全屋户型</div>
   <div class="history-actions"><button id="undo" title="Ctrl / ⌘ + Z">撤销</button><button id="redo" title="Ctrl / ⌘ + Shift + Z">重做</button></div>
   <div class="save-actions"><span id="saveStatus" class="dim" role="status"></span><button id="save">保存</button></div>
@@ -218,7 +226,23 @@ summary { cursor: pointer; font-weight: 600; border-radius: 6px; }
       <div class="view-switch" role="group" aria-label="视图"><button id="b2" class="active">2D 平面</button><button id="b3">3D 示意</button></div>
       <div id="zoomTools" class="zoom-tools" role="group" aria-label="平面缩放"><button id="zoomout" title="缩小 2D 平面图" aria-label="缩小平面图">−</button><span id="zoomvalue" class="dim" aria-live="polite">100%</span><button id="zoomin" title="放大 2D 平面图" aria-label="放大平面图">＋</button></div>
       <button id="homeview" aria-label="重置视角" title="恢复默认视角或平面缩放">重置</button>
-      <details id="viewTools" class="view-tools"><summary>视图选项</summary><div class="tools-menu"><label id="measureModeLabel" class="measure-mode-label" for="measureMode">距离显示 <select id="measureMode" aria-label="距离标注类型"><option value="all">全部</option><option value="furniture">家具之间</option><option value="walls">四侧墙距</option><option value="none">关闭</option></select></label><select id="walls" hidden aria-label="3D 墙体显示"><option value="auto">自动剖切</option><option value="full">完整墙体</option><option value="low">低墙剖切</option></select><button id="kitchenfront" hidden>厨房门正视</button><select id="kitchenslide" hidden aria-label="厨房门滑动示意"><option value="0">向左 · 实拍状态</option><option value="0.5">居中 · 示意</option><option value="1">向右 · 示意</option></select></div></details>
+      <details id="viewTools" class="view-tools"><summary>视图选项</summary><div class="tools-menu"><label id="measureModeLabel" class="measure-mode-label" for="measureMode">距离显示 <select id="measureMode" aria-label="距离标注类型"><option value="all">全部</option><option value="furniture">家具之间</option><option value="walls">四侧墙距</option><option value="none">关闭</option></select></label><select id="walls" hidden aria-label="3D 墙体显示"><option value="auto">自动剖切</option><option value="full">完整墙体</option><option value="low">低墙剖切</option></select><button id="kitchenfront" hidden>厨房门正视</button><select id="kitchenslide" hidden aria-label="厨房门滑动示意"><option value="0">向左 · 实拍状态</option><option value="0.5">居中 · 示意</option><option value="1">向右 · 示意</option></select>
+      <details id="appearancePanel" hidden><summary>材质与光影</summary><div class="appearance-controls">
+        <p class="asset-notice" id="surfaceScope"></p><fieldset id="roomSurfaces" class="appearance-controls">
+          <legend>房间试配材质</legend>
+          <label for="floorPreset">地面</label><select id="floorPreset"><option value="neutral">中性示意</option><option value="tile">哑光瓷砖</option><option value="wood">木地板</option></select>
+          <div class="row"><label>地面颜色<input id="floorTint" type="color"></label><label>地面粗糙度<input id="floorRough" type="number" min=".55" max="1" step=".01"></label></div>
+          <label id="floorModuleLabel">砖边长／板宽 cm<input id="floorModule" type="number" min="5" max="180" step="1"></label>
+          <label id="floorDirectionLabel">木纹方向<select id="floorDirection"><option value="0">沿平面横向</option><option value="90">沿平面纵向</option></select></label>
+          <label for="wallPreset">墙面</label><select id="wallPreset"><option value="neutral">中性示意</option><option value="paint">乳胶漆</option><option value="matte">哑光墙面</option></select>
+          <div class="row"><label>墙面颜色<input id="wallTint" type="color"></label><label>墙面粗糙度<input id="wallRough" type="number" min=".55" max="1" step=".01"></label></div>
+          <label id="wallModuleLabel">墙面纹理周期 cm<input id="wallModule" type="number" min="5" max="180" step="1"></label>
+          <button type="button" id="resetAppearance">恢复本房间中性示意</button>
+        </fieldset>
+        <label>环境光<input id="ambientLevel" type="range" min=".25" max="1.5" step=".05"></label>
+        <label>柔和方向光<input id="daylightLevel" type="range" min=".25" max="1.5" step=".05"></label>
+        <label class="snap-toggle"><input type="checkbox" id="contactEnabled"> 家具接地阴影</label>
+      </div></details></div></details>
     </div>
     <div class="view">
       <div class="plan" id="plan"></div><div id="liveMeasureReadout" class="live-measure-readout" role="status" aria-live="off" hidden></div><div id="three"></div>
@@ -1066,6 +1090,7 @@ function selectRoom(key, id = null, refreshGeometry = false) {
 }
 
 function sync(selectionOnly=false) {
+  syncAppearance();
   const room = plan.rooms[current], f = selectedItem(), layout=data.rooms[current];
   $('workspace').classList.toggle('has-selection',Boolean(f));
   $('inspector').hidden=!f;
@@ -1170,7 +1195,7 @@ function bind3dFurnitureSelection(canvas,THREE) {
   }
   function pick() {
     const hit=ray.intersectObject(model,true).find(({object})=>{
-      if(!object.isMesh) return false;
+      if(!object.isMesh || object.userData.contactShade) return false;
       for (let node=object;node;node=node.parent) if (!node.visible) return false;
       return true;
     });
@@ -1263,7 +1288,7 @@ async function initialize3d() {
   three = THREE;
   const host = $('three');
   const nextRenderer = new THREE.WebGLRenderer({antialias:true});
-  nextRenderer.setPixelRatio(Math.min(devicePixelRatio || 1,2));
+  nextRenderer.setPixelRatio(Math.min(devicePixelRatio || 1,matchMedia('(pointer:coarse)').matches ? 1.35 : 2));
   host.replaceChildren(nextRenderer.domElement);
   new ResizeObserver(size3d).observe(host);
   bind3dFurnitureSelection(nextRenderer.domElement,THREE);
@@ -1273,13 +1298,14 @@ async function initialize3d() {
   camera = new THREE.PerspectiveCamera(45,1,.05,200);
   controls = new OrbitControls(camera,renderer.domElement);
   controls.enableDamping = true;
-  scene.add(new THREE.HemisphereLight(0xffffff,0x9e9183,1.55));
-  const light = new THREE.DirectionalLight(0xfff3e3,2.05);
-  light.position.set(4,9,5);
-  scene.add(light);
+  ambientPreview=new THREE.HemisphereLight(0xffffff,0xb9bbc0);
+  daylightPreview=new THREE.DirectionalLight(0xffffff);
+  daylightPreview.position.set(4,8,5);
+  scene.add(ambientPreview,daylightPreview);
+  applyPreviewLighting(data.lighting ?? lightDefaults);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.03;
   controls.minDistance = 1;
   controls.maxDistance = 70;
   controls.maxPolarAngle = Math.PI * .49;
@@ -1311,6 +1337,7 @@ function updateFurnitureHighlight() {
       continue;
     }
     for (const mesh of group.children) {
+      if(mesh.userData.contactShade) continue;
       mesh.material.emissive.set('#752e24');
       mesh.material.emissiveIntensity=active ? .24 : 0;
     }
@@ -1931,11 +1958,13 @@ async function build3() {
     if (mode !== '3') return;
     if (model) {
       scene.remove(model);
+      const materials=new Set();
       model.traverse(node => {
         if (node.userData.importedMesh || (!node.isMesh && !node.userData.selectionOutline)) return;
         node.geometry.dispose();
-        node.material.dispose();
+        for(const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
       });
+      materials.forEach(material=>material.dispose());
     }
     wallLayers = [];
     model = new three.Group();
@@ -1951,7 +1980,15 @@ async function build3() {
     }
     for (const key of roomKeys()) {
       const [x,y,width,depth] = plan.rooms[key].box;
-      box(x,y,width,depth,4,'#f2f1ee',-4);
+      const floor=box(x,y,width,depth,4,'#eeedeb',-4);
+      const floorSurface=surfaceFor(key,'floor');
+      if(floorSurface.type==='neutral'){
+        floor.material.color.set(floorSurface.color);
+        floor.material.roughness=floorSurface.roughness;
+      }else{
+        faceSurface(floor,2,floorSurface,[(x+width/2)/100,(y+depth/2)/100]);
+        compactSurfaceGroups(floor);
+      }
       for (const f of furniture(key)) {
         const group=new three.Group();
         group.userData.furniture={room:key,id:f.id};
@@ -1964,7 +2001,8 @@ async function build3() {
           const placeholder=box(x+f.x,y+f.y,f.w,f.d,f.h,f.c,0,1,group);
           if(f.assetId && placeholder) mountAssetModel(group,f,placeholder);
         }
-
+        // The existing footprint bounds keep the gradient inside the room even during drag.
+        contactShade(group,(x+f.x+f.w/2-ox-w/2)/100,(y+f.y+f.d/2-oy-h/2)/100,f.w/100,f.d/100);
       }
       for (const asset of plan.fixed.filter(a => a.room === key)) {
         if (asset.cabinet) {
@@ -2012,10 +2050,19 @@ async function build3() {
         if (to <= from) return;
         const [x,y] = point(wall,from,offset-thickness/2);
         const [width,depth] = horizontal ? [to-from,thickness] : [thickness,to-from];
-        box(x,y,width,depth,top-base,color,base,opacity,group);
+        return box(x,y,width,depth,top-base,color,base,opacity,group);
       }
       function masonry(group,a,b,base,top) {
-        strip(group,a,b,base,top,wallThickness,'#e8e2d8');
+        const mesh=strip(group,a,b,base,top,wallThickness,'#e9e7e4');
+        if(!mesh) return;
+        const origin=[mesh.position.x+(ox+w/2)/100,mesh.position.z+(oy+h/2)/100];
+        for(const key of wall.rooms){
+          if((current!=='all' && current!==key) || !data.rooms[key]?.surfaces?.wall) continue;
+          const [x,y,width,depth]=plan.rooms[key].box;
+          const side=horizontal ? y+depth/2>wall.at : x+width/2>wall.at;
+          faceSurface(mesh,horizontal ? (side ? 4 : 5) : (side ? 0 : 1),surfaceFor(key,'wall'),origin);
+        }
+        compactSurfaceGroups(mesh);
       }
       for (const [a,b] of segments(wall)) {
         masonry(upper,a,b,0,wallHeight);
@@ -2065,6 +2112,7 @@ async function build3() {
       model.add(group);
       buildEntryClock(detail,viewBox(),group,wallLayers);
     }
+    applyPreviewLighting(data.lighting ?? lightDefaults);
     size3d();
     restoreRoomCamera();
     updateFurnitureHighlight();
@@ -2414,6 +2462,8 @@ function mountAssetModel(group,item,placeholder){
     group.add(fitted.mount);
     placeholder.visible=false;
     group.userData.modelState='ready';
+    const shade=group.children.find(child=>child.userData.contactShade);
+    if(shade) shade.material.opacity=.35/(1+descriptor.calibration.lift/25);
     group.userData.modelLabel='GLB 显示 '+dimensionsText(fitted.shown)+' cm'+
       (fitted.warning ? ' · 与家具尺寸或地面基准有偏差，2D 使用家具尺寸' : '');
     updateFurnitureHighlight();
@@ -2733,6 +2783,196 @@ const validId=id=>Number.isSafeInteger(id) || (typeof id==='string' && /^[\w-]{1
 const positive=value=>Number.isFinite(value) && value>0;
 const validColor=value=>typeof value==='string' && /^#[\da-f]{6}$/i.test(value);
 
+const surfacePresets={
+  floor:{
+    neutral:{color:'#eeedeb',roughness:.92,module:60},
+    tile:{color:'#e8e7e4',roughness:.88,module:60},
+    wood:{color:'#ad9275',roughness:.78,module:18}
+  },
+  wall:{
+    neutral:{color:'#e9e7e4',roughness:.93,module:30},
+    paint:{color:'#efeeeb',roughness:.86,module:30},
+    matte:{color:'#e5e4e1',roughness:1,module:30}
+  }
+};
+const lightDefaults={ambient:1,daylight:1,contact:true};
+const surfaceTextures=new Map();
+let ambientPreview, daylightPreview;
+
+function validSurface(value,kind){
+  return record(value) && Object.hasOwn(surfacePresets[kind],value.type) && validColor(value.color) &&
+    Number.isFinite(value.roughness) && value.roughness>=.55 && value.roughness<=1 &&
+    Number.isFinite(value.module) && value.module>=5 && value.module<=180 && [0,90].includes(value.direction);
+}
+function validLighting(value){
+  return record(value) && ['ambient','daylight'].every(key=>
+    Number.isFinite(value[key]) && value[key]>=.25 && value[key]<=1.5) && typeof value.contact==='boolean';
+}
+function surfaceFor(room,kind){
+  return data.rooms[room]?.surfaces?.[kind] ?? {type:'neutral',...surfacePresets[kind].neutral,direction:0};
+}
+function syncAppearance(){
+  $('appearancePanel').hidden=mode!=='3';
+  if(mode!=='3') return;
+  $('roomSurfaces').hidden=current==='all';
+  $('surfaceScope').textContent=current==='all' ? '选择单个房间试配材质。全屋灯光为模拟预览。' :
+    '试配材质供本房间各方案共用。灯光为全屋模拟预览。';
+  for(const kind of ['floor','wall']){
+    const surface=surfaceFor(current,kind);
+    for(const [field,suffix] of [['type','Preset'],['color','Tint'],['roughness','Rough'],['module','Module'],['direction','Direction']]){
+      if($(kind+suffix)) $(kind+suffix).value=surface[field];
+    }
+    $(kind+'ModuleLabel').hidden=surface.type==='neutral';
+    if(kind==='floor') $('floorDirectionLabel').hidden=surface.type!=='wood';
+  }
+  const light=data.lighting ?? lightDefaults;
+  $('ambientLevel').value=light.ambient;
+  $('daylightLevel').value=light.daylight;
+  $('contactEnabled').checked=light.contact;
+}
+
+function applyPreviewLighting(lighting){
+  if(ambientPreview) ambientPreview.intensity=1.8*lighting.ambient;
+  if(daylightPreview) daylightPreview.intensity=1.15*lighting.daylight;
+  if(model) model.traverse(node=>{
+    if(node.userData.contactShade) node.visible=lighting.contact;
+  });
+}
+
+for(const kind of ['floor','wall']){
+  const fields={Preset:'type',Tint:'color',Rough:'roughness',Module:'module',Direction:'direction'};
+  for(const [suffix,field] of Object.entries(fields)){
+    const input=$(kind+suffix);
+    if(!input) continue;
+    input.onchange=()=>{
+      if(!plan.rooms[current]) return;
+      const surface={...surfaceFor(current,kind)};
+      if(field==='type') Object.assign(surface,surfacePresets[kind][input.value],{type:input.value});
+      else surface[field]=['module','roughness','direction'].includes(field) ? Number(input.value) : input.value;
+      if(!validSurface(surface,kind)){ syncAppearance(); return; }
+      (data.rooms[current].surfaces ??= {})[kind]=surface;
+      save();
+      syncAppearance();
+      build3();
+    };
+  }
+}
+function readLighting(){
+  return {ambient:$('ambientLevel').valueAsNumber,daylight:$('daylightLevel').valueAsNumber,contact:$('contactEnabled').checked};
+}
+for(const id of ['ambientLevel','daylightLevel','contactEnabled']){
+  $(id).oninput=()=>applyPreviewLighting(readLighting());
+  $(id).onchange=()=>{
+    const light=readLighting();
+    if(!validLighting(light)){syncAppearance();return;}
+    data.lighting=light;
+    save();
+    applyPreviewLighting(light);
+  };
+}
+$('resetAppearance').onclick=()=>{
+  if(!plan.rooms[current]?.box) return;
+  delete data.rooms[current].surfaces;
+  save();
+  syncAppearance();
+  build3();
+};
+
+function surfaceTexture(type){
+  if(surfaceTextures.has(type)) return surfaceTextures.get(type);
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  if(type==='contact'){
+    const gradient=ctx.createRadialGradient(64,64,10,64,64,63);
+    gradient.addColorStop(0,'#25262b9c');
+    gradient.addColorStop(.46,'#25262b6d');
+    gradient.addColorStop(1,'#25262b00');
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,128,128);
+  }else{
+    const pixels=ctx.createImageData(128,128);
+    for(let y=0;y<128;y++) for(let x=0;x<128;x++){
+      const i=(y*128+x)*4;
+      const noise=((x*67+y*131+x*y*17)%31)/30;
+      let value=type==='matte' ? 246+noise*9 : 250+noise*5;
+      if(type==='tile' && (x<1 || y<1)) value=218;
+      if(type==='wood'){
+        // Two staggered plank courses repeat with the grain along U.
+        const row=y<64 ? 0 : 1;
+        const grain=Math.sin(y*1.76+Math.sin(x*Math.PI/64)*.9);
+        value=246+grain*5+noise*3-row*5;
+        if(y%64===0 || (x+row*57)%128===0) value=217;
+      }
+      pixels.data.set([value,value,value,255],i);
+    }
+    ctx.putImageData(pixels,0,0);
+  }
+  const texture=new three.CanvasTexture(canvas);
+  texture.colorSpace=three.SRGBColorSpace;
+  if(type!=='contact'){
+    texture.wrapS=texture.wrapT=three.RepeatWrapping;
+    texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+  }
+  surfaceTextures.set(type,texture);
+  return texture;
+}
+
+function faceSurface(mesh,index,surface,geometryOrigin){
+  const geometry=mesh.geometry;
+  const uv=geometry.attributes.uv, position=geometry.attributes.position;
+  const [x,z]=geometryOrigin, module=surface.module/100;
+  const face=geometry.groups[index];
+  for(let i=face.start;i<face.start+face.count;i++){
+    const vertex=geometry.index.getX(i);
+    const px=position.getX(vertex)+x, pz=position.getZ(vertex)+z;
+    const py=position.getY(vertex)+mesh.position.y;
+    if(index===2){
+      const along=surface.direction===90 ? pz : px;
+      const across=surface.direction===90 ? px : pz;
+      const wood=surface.type==='wood';
+      uv.setXY(vertex,along/(wood ? module*6 : module),across/(wood ? module*2 : module));
+    }else{
+      uv.setXY(vertex,(index<2 ? pz : px)/module,py/module);
+    }
+  }
+  uv.needsUpdate=true;
+  if(!Array.isArray(mesh.material)) mesh.material=Array(6).fill(mesh.material);
+  mesh.material[index]=new three.MeshStandardMaterial({color:surface.color,roughness:surface.roughness,
+    metalness:0,map:surface.type==='neutral' ? null : surfaceTexture(surface.type)});
+}
+
+function compactSurfaceGroups(mesh){
+  if(!Array.isArray(mesh.material)) return;
+  const {geometry}=mesh;
+  const buckets=new Map();
+  for(const group of geometry.groups){
+    const material=mesh.material[group.materialIndex];
+    if(!buckets.has(material)) buckets.set(material,[]);
+    const indices=buckets.get(material);
+    for(let i=group.start;i<group.start+group.count;i++) indices.push(geometry.index.getX(i));
+  }
+  geometry.clearGroups();
+  const indices=[];
+  mesh.material=[];
+  for(const [material,faceIndices] of buckets){
+    geometry.addGroup(indices.length,faceIndices.length,mesh.material.length);
+    indices.push(...faceIndices);
+    mesh.material.push(material);
+  }
+  geometry.setIndex(indices);
+}
+
+function contactShade(group,x,z,width,depth){
+  const shade=new three.Mesh(new three.PlaneGeometry(width,depth),new three.MeshBasicMaterial({
+    map:surfaceTexture('contact'),transparent:true,opacity:.35,depthWrite:false,toneMapped:false
+  }));
+  shade.rotation.x=-Math.PI/2;
+  shade.position.set(x,.0015,z);
+  shade.userData.contactShade=true;
+  group.add(shade);
+}
+
 function validateBackup(layouts,assets) {
   const ids=new Set();
   for(const asset of assets){
@@ -2751,6 +2991,8 @@ function validateBackup(layouts,assets) {
   if(!record(layouts) || layouts.version!==2 || !record(layouts.rooms) ||
     Object.keys(layouts.rooms).length!==Object.keys(plan.rooms).length)
     throw new Error('房间布局版本或资料不完整。');
+  if(Object.hasOwn(layouts,'lighting') && !validLighting(layouts.lighting))
+    throw new Error('光照预览设置格式错误。');
   function validateItems(items) {
     if(!Array.isArray(items)) throw new Error('方案缺少家具列表。');
     const itemIds=new Set();
@@ -2775,6 +3017,9 @@ function validateBackup(layouts,assets) {
     if(!record(room) || !record(room.variants) || !Object.keys(room.variants).every(slot=>slots.includes(slot)) ||
       !slots.includes(room.active) || !Object.hasOwn(room.variants,room.active))
       throw new Error('房间或 A/B/C 方案不完整。');
+    if(Object.hasOwn(room,'surfaces') && (!record(room.surfaces) ||
+      Object.entries(room.surfaces).some(([kind,surface])=>!Object.hasOwn(surfacePresets,kind) || !validSurface(surface,kind))))
+      throw new Error('房间材质设置格式错误。');
     validateItems(room.baseline);
     Object.values(room.variants).forEach(validateItems);
     if(Object.hasOwn(room,'metadata')){
