@@ -110,6 +110,41 @@ function furniturePackageState(assets,pack,fingerprint){
   return versions.length?'update':'new';
 }
 
+function checkPackageImage(bytes,type,limit){
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let width,height;
+  if(type==='image/png' && bytes.length>=24){
+    width=view.getUint32(16); height=view.getUint32(20);
+  }else if(type==='image/webp' && bytes.length>=30){
+    const tag=String.fromCharCode(...bytes.subarray(12,16));
+    const u24=i=>bytes[i]+256*bytes[i+1]+65536*bytes[i+2];
+    if(tag==='VP8X'){
+      packageRequire(!(bytes[20]&2),'资产包图片须为静态图。');
+      width=1+u24(24); height=1+u24(27);
+    }else if(tag==='VP8L' && bytes[20]===0x2f){
+      const packed=view.getUint32(21,true);
+      width=1+(packed&0x3fff); height=1+((packed>>>14)&0x3fff);
+    }else if(tag==='VP8 ' && bytes[23]===0x9d && bytes[24]===1 && bytes[25]===0x2a){
+      width=view.getUint16(26,true)&0x3fff; height=view.getUint16(28,true)&0x3fff;
+    }
+  }else if(type==='image/jpeg'){
+    for(let i=2;i+4<=bytes.length && bytes[i]===0xff;){
+      while(bytes[i]===0xff && i<bytes.length) i++;
+      const marker=bytes[i++];
+      if(marker===0xda || marker===0xd9 || i+2>bytes.length) break;
+      const length=view.getUint16(i);
+      if(length<2 || i+length>bytes.length) break;
+      if([0xc0,0xc1,0xc2].includes(marker) && length>=7){
+        height=view.getUint16(i+3); width=view.getUint16(i+5); break;
+      }
+      i+=length;
+    }
+  }
+  packageRequire(width>0 && height>0 && Math.max(width,height)<=limit,
+    '资产包图片格式无效或像素过大。');
+  return width*height;
+}
+
 function checkPackageModel(buffer){
   const view=new DataView(buffer);
   const jsonLength=view.getUint32(12,true), end=20+jsonLength;
@@ -146,8 +181,17 @@ function checkPackageModel(buffer){
     Array.isArray(json.scenes[0].nodes) && new Set(json.scenes[0].nodes).size===json.scenes[0].nodes.length &&
     json.scenes[0].nodes.every(index=>nonnegative(index) && index<nodes.length && !parents.has(index)),
     '资产包 GLB 应包含一个有效静态场景。');
-  for(const image of json.images??[]) packageRequire(nonnegative(image.bufferView) && image.bufferView<views.length &&
-    ['image/png','image/jpeg','image/webp'].includes(image.mimeType),'GLB 内嵌贴图格式不支持。');
+  const accessors=json.accessors??[];
+  packageRequire(accessors.length<=5000 && accessors.every(a=>!a.sparse &&
+    nonnegative(a.count) && a.count<=450000),'GLB 使用不支持的访问器。');
+  let pixels=0;
+  for(const image of json.images??[]){
+    packageRequire(nonnegative(image.bufferView) && image.bufferView<views.length &&
+      ['image/png','image/jpeg','image/webp'].includes(image.mimeType),'GLB 内嵌贴图格式不支持。');
+    const source=views[image.bufferView];
+    pixels+=checkPackageImage(new Uint8Array(buffer,end+8+(source.byteOffset??0),source.byteLength),image.mimeType,2048);
+    packageRequire(pixels<=8*packageMiB,'GLB 内嵌贴图总像素过大。');
+  }
 }
 
 async function decodeFurniturePackage(file){
@@ -164,6 +208,7 @@ async function decodeFurniturePackage(file){
     packageRequire(type==='image/webp'?signature.startsWith('RIFF') && signature.slice(8)==='WEBP':
       type==='image/png'?signature.startsWith('\x89PNG\r\n\x1a\n'):signature.startsWith('\xff\xd8\xff'),
       '资产包图片类型与文件名不符。');
+    checkPackageImage(bytes,type,path==='cover.webp'?1024:2048);
     const image=new Blob([bytes],{type});
     let bitmap;
     try{

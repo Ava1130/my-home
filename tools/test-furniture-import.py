@@ -94,6 +94,7 @@ with tempfile.TemporaryDirectory() as temp,sync_playwright() as p:
     page.locator('#openLibrary').click()
     page.get_by_role('button',name='加入房间：落地镜',exact=True).click()
     expect(page.locator('#assetList')).not_to_be_visible()
+    page.evaluate("""()=>{const item=furniture(current).find(item=>item.assetId==='pack-floor-mirror-v1');setPosition(item,current,180,105);save();}""")
     before=page.evaluate("JSON.stringify(data)")
     assert 'pack-floor-mirror-v1' in before
     page.locator('#openLibrary').click()
@@ -106,7 +107,8 @@ with tempfile.TemporaryDirectory() as temp,sync_playwright() as p:
     assert len(inventory(page))==6 and page.evaluate("JSON.stringify(data)")==before
     page.locator('#openRoom').click()
     page.evaluate("document.querySelector('#room').value='studio'; document.querySelector('#room').dispatchEvent(new Event('change'))")
-    page.evaluate("mode='3'; build3()")
+    page.get_by_role("button",name="3D 示意",exact=True).click()
+    expect(page.locator("#three canvas")).to_be_visible(timeout=15000)
     page.wait_for_function("modelCache.has('pack-floor-mirror-v1')",timeout=15000)
     mirror=page.evaluate("""async()=>{const r=await modelCache.get('pack-floor-mirror-v1').promise;
       let result; r.root.traverse(n=>{if(n.material?.name==='Neutral reflective glass')result=[n.material.metalness,n.material.roughness]});return result;}""")
